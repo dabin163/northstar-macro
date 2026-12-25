@@ -1,18 +1,19 @@
-// Sandbox entrypoint for predicted-stocks-week-01 (program/v1, Node 22, standard library only).
-// Copies PREDICTED.json from the repository root (/bot) to /output/PREDICTED.json.
-// Live trading runs on your own infrastructure using starter/node/bot.mjs or starter/python/main.py;
-// this sandbox runs with no network and env_secrets: false.
+// Northstar Macro sandbox entrypoint (Node 22, standard library only).
+// The live bot trades on our own infrastructure (node/bot.mjs); this
+// offline program only hands the bind-by-receipt file to the grader by
+// copying PREDICTED.json from the repository root into /output.
 
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
-const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const repoDir = process.env.MAKEFUN_BOT_DIR ?? '/bot';
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const bindFile = join(repoDir, 'PREDICTED.json');
 
-mkdirSync(OUTPUT_DIR, { recursive: true });
-try {
-  copyFileSync(join(BOT_DIR, 'PREDICTED.json'), join(OUTPUT_DIR, 'PREDICTED.json'));
-} catch (err) {
-  console.error(`PREDICTED.json could not be copied from ${BOT_DIR}: ${(err as Error).message}`);
+if (!existsSync(bindFile)) {
+  console.error(`bind file missing: ${bindFile}`);
   process.exit(1);
 }
+mkdirSync(outputDir, { recursive: true });
+copyFileSync(bindFile, join(outputDir, 'PREDICTED.json'));
+console.log('PREDICTED.json copied to output');

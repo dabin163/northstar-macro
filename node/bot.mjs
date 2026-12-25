@@ -20,6 +20,7 @@ const SEQ_FILE = process.env.SEQ_FILE || '/home/hatch/.makefun/predicted-seq.jso
 // Target weights at full trend; gross 0.31.
 const TARGETS = { SPY: 0.12, QQQ: 0.08, AAPL: 0.04, MSFT: 0.04, NVDA: 0.03 };
 const DRIFT_BAND = 0.01; // rebalance when off target by >1% of equity
+const DRAWDOWN_GUARD = 0.02; // equity 2% under start: halve every target
 
 if (!API_KEY) throw new Error('CT_API_KEY required');
 if (!/^[0-9a-f]{8}$/.test(COMMIT8)) throw new Error('RACE_COMMIT8 must be 8 hex chars');
@@ -68,13 +69,15 @@ async function main() {
   const equity = Number(account.equity);
   const posList = await api('/v1/positions');
   const positions = new Map((posList.items ?? []).map((p) => [String(p.symbol), Number(p.qty ?? 0)]));
-  console.log(`equity ${equity} cash ${account.cash}`);
+  const startEquity = Number(account.starting_cash ?? equity);
+  const guardScale = equity < startEquity * (1 - DRAWDOWN_GUARD) ? 0.5 : 1;
+  console.log(`equity ${equity} cash ${account.cash} guard ${guardScale}`);
 
   for (const [symbol, targetWeight] of Object.entries(TARGETS)) {
     const closes = await dailyCloses(symbol);
     const price = closes[closes.length - 1];
     const scale = trendScale(closes);
-    const targetNotional = equity * targetWeight * scale;
+    const targetNotional = equity * targetWeight * scale * guardScale;
     const currentNotional = (positions.get(symbol) ?? 0) * price;
     const delta = targetNotional - currentNotional;
     console.log(`${symbol} price ${price} trend ${scale} target $${targetNotional.toFixed(0)} current $${currentNotional.toFixed(0)}`);
